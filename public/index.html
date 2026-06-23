@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>🏆 评分小程序</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --primary: #6366f1; --primary-dark: #4f46e5;
+    --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
+    --bg: #f3f4f6; --card: #ffffff; --text: #1f2937;
+    --text-secondary: #6b7280; --border: #e5e7eb;
+    --radius: 12px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  }
+
+  .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); margin-bottom: 12px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 12px 24px; border: none; border-radius: 10px; font-size: 16px;
+    font-weight: 600; cursor: pointer; transition: all .15s;
+    -webkit-appearance: none; -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.97); opacity: .85; }
+  .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+  .btn-success { background: var(--success); color: #fff; width: 100%; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+  .btn-sm { padding: 8px 16px; font-size: 14px; border-radius: 8px; }
+  .btn-xs { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+  .btn:disabled { opacity: .5; pointer-events: none; }
+
+  .input, .textarea {
+    width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: 10px;
+    font-size: 15px; color: var(--text); background: #fafafa; transition: border-color .2s;
+    -webkit-appearance: none; font-family: inherit;
+  }
+  .input:focus, .textarea:focus { outline: none; border-color: var(--primary); background: #fff; }
+  .textarea { resize: vertical; min-height: 80px; }
+
+  .label { display: block; font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .label-sub { font-size: 12px; color: var(--text-secondary); font-weight: 400; margin-left: 4px; }
+  .form-group { margin-bottom: 16px; }
+
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .badge-success { background: #d1fae5; color: #065f46; }
+  .badge-warning { background: #fef3c7; color: #92400e; }
+  .badge-danger { background: #fee2e2; color: #991b1b; }
+
+  .header {
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    color: #fff; padding: 20px 16px; text-align: center;
+    border-radius: 0 0 24px 24px; box-shadow: 0 4px 20px rgba(99,102,241,.3);
+  }
+  .header h1 { font-size: 22px; margin-bottom: 4px; }
+  .header p { font-size: 13px; opacity: .85; }
+
+  .entry-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: -10px; position: relative; z-index: 1; }
+  .entry-card {
+    background: var(--card); border-radius: var(--radius); padding: 20px;
+    text-align: center; cursor: pointer; box-shadow: var(--shadow);
+    transition: all .15s; text-decoration: none; color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .entry-card:active { transform: scale(.97); }
+  .entry-card .icon { font-size: 36px; margin-bottom: 8px; }
+  .entry-card .title { font-size: 15px; font-weight: 700; }
+  .entry-card .desc { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+  /* 评委打分 */
+  .contestant-card {
+    background: var(--card); border-radius: var(--radius); padding: 16px;
+    box-shadow: var(--shadow); margin-bottom: 16px;
+    border-left: 4px solid var(--primary);
+  }
+  .contestant-card.done { border-left-color: var(--success); }
+  .contestant-card .c-name { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+  .contestant-card .c-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .contestant-card .c-subtotal { font-size: 14px; color: var(--primary); font-weight: 700; }
+
+  .dim-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .dim-row:last-child { border-bottom: none; }
+  .dim-info { width: 80px; flex-shrink: 0; }
+  .dim-name { font-size: 14px; font-weight: 500; }
+  .dim-max { font-size: 11px; color: var(--text-secondary); }
+  .dim-slider-wrap { flex: 1; min-width: 0; }
+  .dim-slider-wrap input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 8px;
+    border-radius: 4px; background: linear-gradient(to right, var(--primary), var(--success));
+    outline: none; cursor: pointer;
+  }
+  .dim-slider-wrap input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 28px; height: 28px;
+    border-radius: 50%; background: #fff; border: 3px solid var(--primary);
+    box-shadow: 0 2px 6px rgba(0,0,0,.15); cursor: pointer;
+  }
+  .slider-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+  .slider-value { width: 60px; text-align: right; font-size: 15px; font-weight: 700; color: var(--primary); flex-shrink: 0; }
+  .dim-score .max-hint { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+
+  .submit-area { text-align: center; padding: 20px 0; }
+  .submit-area .confirm-text { font-size: 14px; color: var(--text-secondary); margin-bottom: 12px; }
+
+  .success-page { text-align: center; padding: 60px 20px; }
+  .success-page .icon { font-size: 64px; margin-bottom: 16px; }
+  .success-page h2 { font-size: 22px; color: var(--success); margin-bottom: 8px; }
+  .success-page p { font-size: 15px; color: var(--text-secondary); }
+
+  /* 评委选择卡片 */
+  .judge-select-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px; background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); margin-bottom: 10px; cursor: pointer;
+    transition: all .15s; -webkit-tap-highlight-color: transparent;
+  }
+  .judge-select-item:active { transform: scale(.98); }
+  .judge-select-item .j-name { font-size: 16px; font-weight: 600; }
+  .judge-select-item .j-status { font-size: 12px; }
+
+  /* 管理端 */
+  .event-list-item {
+    background: var(--card); border-radius: var(--radius); padding: 16px;
+    box-shadow: var(--shadow); margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: all .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .event-list-item:active { transform: scale(.98); }
+  .event-list-item .event-name { font-size: 16px; font-weight: 700; }
+  .event-list-item .event-meta { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+  .event-list-item .arrow { font-size: 24px; color: var(--text-secondary); }
+
+  /* 统分表格 */
+  .result-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .result-table th, .result-table td { padding: 10px 6px; text-align: center; border-bottom: 1px solid var(--border); }
+  .result-table th { font-size: 11px; color: var(--text-secondary); font-weight: 600; background: #fafafa; position: sticky; top: 0; }
+  .result-table .rank-1 { color: #f59e0b; font-weight: 700; }
+  .result-table .rank-2 { color: #94a3b8; font-weight: 700; }
+  .result-table .rank-3 { color: #cd853f; font-weight: 700; }
+  .result-table .name-col { text-align: left; font-weight: 600; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-height: 70vh; overflow-y: auto; }
+
+  .judge-status-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .judge-status-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+    background: #f9fafb; border-radius: 20px; font-size: 13px;
+  }
+  .judge-status-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .judge-status-item .dot.done { background: var(--success); }
+  .judge-status-item .dot.wait { background: var(--warning); }
+
+  /* 明细表 */
+  .detail-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  .detail-table th, .detail-table td { padding: 8px 6px; text-align: center; border: 1px solid var(--border); }
+  .detail-table th { font-size: 11px; background: #f0f0ff; }
+  .detail-table .c-name-cell { text-align: left; font-weight: 600; background: #fafafa; white-space: nowrap; }
+  .detail-table .empty-cell { color: var(--text-secondary); font-style: italic; }
+
+  /* 弹窗 */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .modal {
+    background: #fff; border-radius: 16px; padding: 24px;
+    width: 100%; max-width: 400px; max-height: 80vh; overflow-y: auto;
+  }
+  .modal h3 { font-size: 18px; margin-bottom: 16px; }
+
+  .hidden { display: none !important; }
+
+  .spinner {
+    width: 28px; height: 28px; border: 3px solid var(--border);
+    border-top-color: var(--primary); border-radius: 50%;
+    animation: spin .6s linear infinite; margin: 0 auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toast {
+    position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+    padding: 12px 24px; border-radius: 24px; font-size: 14px; font-weight: 600; color: #fff;
+    z-index: 9999; opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .toast-success { background: var(--success); }
+  .toast-error { background: var(--danger); }
+
+  /* 标签切换 */
+  .tab-bar { display: flex; gap: 0; margin-bottom: 12px; border-radius: 10px; overflow: hidden; }
+  .tab-btn {
+    flex: 1; padding: 10px; border: none; background: var(--card); color: var(--text-secondary);
+    font-size: 14px; font-weight: 600; cursor: pointer; text-align: center;
+    transition: all .15s; -webkit-tap-highlight-color: transparent;
+  }
+  .tab-btn.active { background: var(--primary); color: #fff; }
+
+  @supports (-webkit-overflow-scrolling: touch) {
+    .input, .textarea, .btn { -webkit-appearance: none; }
+  }
+
+  /* 管理后台密码弹窗 */
+  .pw-dot { font-size: 40px; letter-spacing: 8px; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- ============ 首页 ============ -->
+<div id="page-home">
+  <div class="header">
+    <h1>🏆 评分小程序</h1>
+    <p>评委在线打分 · 自动统分排名</p>
+  </div>
+  <div class="container">
+    <div class="entry-cards">
+      <div class="entry-card" onclick="goJudge()">
+        <div class="icon">✏️</div>
+        <div class="title">评委入口</div>
+        <div class="desc">选择姓名 · 开始打分</div>
+      </div>
+      <div class="entry-card" onclick="goAdmin()">
+        <div class="icon">⚙️</div>
+        <div class="title">管理后台</div>
+        <div class="desc">创建活动 · 查看明细</div>
+      </div>
+    </div>
+    <div class="card" style="text-align:center;margin-top:16px;" id="default-event-card">
+      <p style="font-size:14px;color:var(--text-secondary);" id="default-event-info">加载中…</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 评委端 ============ -->
+<div id="page-judge" class="hidden">
+  <div class="header" style="border-radius:0;">
+    <h1>✏️ 单位投票</h1>
+    <p id="judge-subtitle"></p>
+  </div>
+  <div class="container" id="judge-content"></div>
+</div>
+
+<!-- ============ 管理端 ============ -->
+<div id="page-admin" class="hidden">
+  <div class="header" style="border-radius:0;">
+    <h1>⚙️ 管理后台</h1>
+    <p id="admin-subtitle"></p>
+  </div>
+  <div class="container" id="admin-content"></div>
+</div>
+
+<script>
+// ============ 全局状态 ============
+const API = '';
+let currentEvent = null, currentJudge = null;
+const DEFAULT_EVENT_ID = 'default';
+
+// ============ 工具 ============
+function $(id) { return document.getElementById(id); }
+function qs(sel, p) { return (p || document).querySelector(sel); }
+function qsa(sel, p) { return (p || document).querySelectorAll(sel); }
+
+function showToast(msg, type) {
+  const t = $('toast'); t.textContent = msg;
+  t.className = `toast toast-${type || 'success'} show`;
+  setTimeout(() => t.className = 'toast', 2500);
+}
+
+async function api(url, options) {
+  try {
+    const res = await fetch(API + url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+      body: options && options.body ? JSON.stringify(options.body) : undefined,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '请求失败');
+    return data;
+  } catch (err) {
+    showToast(err.message, 'error');
+    throw err;
+  }
+}
+
+function showPage(name) {
+  qsa('[id^="page-"]').forEach(p => p.classList.add('hidden'));
+  const page = $(`page-${name}`);
+  if (page) page.classList.remove('hidden');
+}
+
+function goHome() { showPage('home'); loadDefaultEvent(); }
+
+// ============ 默认活动 ============
+// 活动ID优先从 localStorage 读取，其次从服务端自动获取最新活动
+// 这样任何浏览器/微信都能自动找到当前活动
+function getDefaultEventId() {
+  return localStorage.getItem('default_event_id') || '';
+}
+
+function setDefaultEventId(id) {
+  localStorage.setItem('default_event_id', id);
+}
+
+// 跨浏览器兼容：当 localStorage 为空时，自动从服务端获取最新活动
+async function getOrFetchDefaultEventId() {
+  let eid = getDefaultEventId();
+  if (eid) return eid;
+  // 从服务端加载最新活动
+  try {
+    const res = await fetch(API + '/api/events', { headers: { 'Content-Type': 'application/json' } });
+    const data = await res.json();
+    if (data.events && data.events.length > 0) {
+      eid = data.events[0].id;
+      setDefaultEventId(eid); // 缓存到本地
+      return eid;
+    }
+  } catch {}
+  return '';
+}
+
+async function loadDefaultEvent() {
+  const eid = await getOrFetchDefaultEventId();
+  const card = $('default-event-card');
+  const info = $('default-event-info');
+  if (!eid) {
+    info.innerHTML = '暂无活动 · <a href="#" onclick="goAdmin()" style="color:var(--primary);">前往创建</a>';
+    return;
+  }
+  try {
+    const data = await api(`/api/events/${eid}/public`);
+    info.innerHTML = `当前活动：<strong>${data.event.name}</strong> · ${data.event.contestants.length}个项目`;
+    card.onclick = () => goJudge();
+    card.style.cursor = 'pointer';
+  } catch {
+    info.innerHTML = '活动加载失败 · <a href="#" onclick="goAdmin()" style="color:var(--primary);">重新创建</a>';
+  }
+}
+
+// ============ 路由 ============
+function handleRoute() {
+  const hash = window.location.hash;
+  if (hash === '#admin') {
+    showPage('admin'); loadAdminHome();
+  } else {
+    // 扫码和链接默认进入评委打分入口（姓名+单位输入页）
+    showPage('judge'); loadJudgeNameInput();
+  }
+}
+
+window.addEventListener('hashchange', handleRoute);
+window.addEventListener('load', handleRoute);
+
+function goJudge() { window.location.hash = '#judge'; }
+function goAdmin() { window.location.hash = '#admin'; }
+
+// ============ 评委端 ============
+
+// ---- 评委姓名输入（可选，留空即为匿名）----
+async function loadJudgeNameInput() {
+  const subtitle = $('judge-subtitle');
+  const content = $('judge-content');
+  subtitle.textContent = '';
+  content.innerHTML = '';
+
+  const eid = await getOrFetchDefaultEventId();
+  if (!eid) {
+    content.innerHTML = `<div class="card" style="text-align:center;padding:40px;">
+      <p style="font-size:40px;">📭</p>
+      <p style="color:var(--text-secondary);">还没有评分活动，请联系管理员创建</p>
+      <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="location.reload()">刷新重试</button>
+    </div>`;
+    return;
+  }
+
+  try {
+    const data = await api(`/api/events/${eid}/public`);
+    currentEvent = data.event;
+    subtitle.textContent = data.event.name;
+
+    content.innerHTML = `
+      <div class="card" style="text-align:center;">
+        <p style="font-size:48px;margin-bottom:16px;">✏️</p>
+        <div class="form-group">
+          <label class="label">选择所在单位<span class="label-sub">（必选，每个单位仅可投票一次）</span></label>
+          <select id="judge-unit-input" style="width:100%;padding:14px 16px;border:2px solid var(--border);border-radius:10px;font-size:17px;text-align:center;text-align-last:center;background:#fafafa;color:var(--text);-webkit-appearance:none;appearance:none;cursor:pointer;">
+            <option value="">— 请选择单位 —</option>
+            <option value="越秀集团">越秀集团</option>
+            <option value="越秀资本">越秀资本</option>
+            <option value="越秀租赁">越秀租赁</option>
+            <option value="越秀产投">越秀产投</option>
+            <option value="广州资产">广州资产</option>
+            <option value="广州期货">广州期货</option>
+            <option value="越秀金科">越秀金科</option>
+            <option value="外部专家">外部专家</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="startScoring()">开始打分</button>
+      </div>
+    `;
+  } catch (err) {
+    content.innerHTML = `<div class="card" style="text-align:center;padding:40px;">
+      <p style="color:var(--danger);">${err.message}</p>
+      <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="location.reload()">刷新重试</button>
+    </div>`;
+  }
+}
+
+async function startScoring() {
+  const judgeUnit = $('judge-unit-input').value.trim();
+  if (!judgeUnit) { showToast('请输入所在单位', 'error'); return; }
+
+  // 以单位名称作为评委唯一标识
+  const judgeName = judgeUnit;
+
+  const eid = await getOrFetchDefaultEventId();
+  // 检查是否已经提交过
+  try {
+    const status = await api(`/api/events/${eid}/judge-status?judgeName=${encodeURIComponent(judgeName)}`);
+    if (status.submitted) {
+      currentJudge = status.judge;
+      renderJudgeSubmitted(status.myScores);
+      $('judge-subtitle').textContent = `单位：${judgeUnit} · ${currentEvent.name}`;
+      return;
+    }
+  } catch {}
+
+  // 直接进入打分
+  currentJudge = { name: judgeName, unit: judgeUnit };
+  $('judge-subtitle').textContent = `单位：${judgeUnit} · ${currentEvent.name}`;
+  renderJudgeForm();
+}
+
+// ---- 评委打分表单（无需 judgeId，直接用姓名）----
+function renderJudgeForm() {
+  const { contestants, dimensions } = currentEvent;
+
+    let html = '';
+    contestants.forEach((c, idx) => {
+      html += `<div class="contestant-card" id="card-${c.id}">
+        <div class="c-header">
+          <span class="c-name">📋 ${idx+1}. ${c.name}</span>
+          <span class="c-subtotal" id="st-${c.id}"></span>
+        </div>`;
+      dimensions.forEach(d => {
+        html += `<div class="dim-row">
+          <div class="dim-info">
+            <span class="dim-name">${d.name}</span>
+          </div>
+          <div class="dim-slider-wrap">
+            <input type="range" id="score-${c.id}-${d.id}"
+              min="0" max="${d.maxScore}" step="1" value="0"
+              oninput="onSliderChange('${c.id}','${d.id}',${d.maxScore})"
+              onchange="onSliderChange('${c.id}','${d.id}',${d.maxScore})">
+            <div class="slider-labels">
+              <span>0</span><span>${d.maxScore}</span>
+            </div>
+          </div>
+          <span class="slider-value" id="sv-${c.id}-${d.id}">0 / ${d.maxScore}</span>
+        </div>`;
+      });
+      html += '</div>';
+    });
+
+    html += `<div class="submit-area">
+      <p class="confirm-text" id="confirm-text">📋 请为每个项目的每个维度打分</p>
+      <button class="btn btn-success" id="submit-btn" disabled onclick="submitScores()">
+        ✅ 提交评分（可修改）
+      </button>
+    </div>`;
+
+    $('judge-content').innerHTML = html;
+    setTimeout(() => checkAllDone(), 50);
+}
+
+// Slider change handler
+function onSliderChange(cid, did, maxScore) {
+  const slider = $(`score-${cid}-${did}`);
+  const val = slider ? Number(slider.value) : 0;
+  const label = $(`sv-${cid}-${did}`);
+  if (label) label.textContent = `${val} / ${maxScore}`;
+  // Color the value label based on how close to max
+  if (label) {
+    const pct = val / maxScore;
+    if (pct === 0) label.style.color = 'var(--text-secondary)';
+    else if (pct >= 0.8) label.style.color = 'var(--success)';
+    else label.style.color = 'var(--primary)';
+  }
+  checkAllDone();
+}
+
+function checkAllDone() {
+  const { contestants, dimensions } = currentEvent;
+  let allNonZero = true;
+
+  contestants.forEach(c => {
+    let subtotal = 0;
+    dimensions.forEach(d => {
+      const slider = $(`score-${c.id}-${d.id}`);
+      const val = slider ? Number(slider.value) : 0;
+      subtotal += val;
+      if (val === 0) allNonZero = false;
+    });
+    const stEl = $(`st-${c.id}`);
+    if (stEl && subtotal > 0) stEl.textContent = `小计: ${subtotal}分`;
+  });
+
+  const btn = $('submit-btn');
+  const hint = $('confirm-text');
+  // No longer require all non-zero - slider defaults to 0, which is valid
+  btn.disabled = false;
+  hint.textContent = '✅ 拖动滑块完成评分，确认后提交';
+  hint.style.color = 'var(--success)';
+}
+
+async function submitScores() {
+  const { contestants, dimensions } = currentEvent;
+  const scores = {};
+
+  contestants.forEach(c => {
+    scores[c.id] = {};
+    dimensions.forEach(d => {
+      const slider = $(`score-${c.id}-${d.id}`);
+      scores[c.id][d.id] = slider ? slider.value : '0';
+    });
+  });
+
+  if (!confirm('确认提交评分吗？')) return;
+
+  const eid = await getOrFetchDefaultEventId();
+  try {
+    await api(`/api/events/${eid}/scores`, {
+      method: 'POST',
+      body: { judgeName: currentJudge.name, judgeUnit: currentJudge.unit, scores },
+    });
+
+    $('judge-content').innerHTML = `
+      <div class="success-page">
+        <div class="icon">🎉</div>
+        <h2>评分提交成功！</h2>
+        <p>单位：${currentJudge.unit}</p>
+      </div>
+    `;
+  } catch (err) {}
+}
+
+function renderJudgeSubmitted(myScores) {
+  let html = `<div class="success-page">
+    <div class="icon">✅</div>
+    <h2>您已完成评分</h2>
+    <p>单位：${currentJudge.unit || currentJudge.name} · ${currentEvent.name}</p>
+  </div>`;
+
+  currentEvent.contestants.forEach((c, idx) => {
+    html += `<div class="contestant-card done">
+      <div class="c-name">📋 ${idx+1}. ${c.name}</div>`;
+    currentEvent.dimensions.forEach(d => {
+      const val = myScores?.[c.id]?.[d.id] ?? '-';
+      html += `<div class="dim-row">
+        <div class="dim-info"><span class="dim-name">${d.name}</span><span class="dim-max">满分 ${d.maxScore}</span></div>
+        <div class="dim-score"><span style="font-size:18px;font-weight:700;color:var(--success);">${val}</span><span class="max-hint">/${d.maxScore}</span></div>
+      </div>`;
+    });
+    html += '</div>';
+  });
+
+  html += `<div style="text-align:center;padding:16px;"></div>`;
+  $('judge-content').innerHTML = html;
+}
+
+// ============ 管理端 ============
+
+// ---- 密码检查 ----
+function adminCheckPassword() {
+  const content = $('admin-content');
+  const subtitle = $('admin-subtitle');
+  subtitle.textContent = '验证身份';
+  content.innerHTML = `
+    <div class="card" style="text-align:center;">
+      <p style="font-size:40px;">🔐</p>
+      <p style="margin-bottom:12px;">请输入管理密码</p>
+      <input class="input" id="pw-input" type="password" placeholder="管理密码" style="text-align:center;max-width:200px;">
+      <button class="btn btn-primary" style="margin-top:12px;max-width:200px;" onclick="adminLogin()">进入后台</button>
+      <button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="goHome()">返回首页</button>
+    </div>
+  `;
+}
+
+function adminLogin() {
+  const pw = $('pw-input').value;
+  // 默认密码为空（新建活动时可设置），直接用空密码登录
+  loadAdminHome();
+}
+
+// ---- 管理首页：直接加载当前活动 ----
+async function loadAdminHome() {
+  stopAutoRefresh();
+  const content = $('admin-content');
+  content.innerHTML = '<div class="spinner" style="margin-top:40px;"></div>';
+
+  // 获取或自动创建默认活动
+  let eid = getDefaultEventId();
+  if (!eid) {
+    // 自动从服务端获取最新活动
+    try {
+      const eid2 = await getOrFetchDefaultEventId();
+      if (!eid2) {
+        // 完全没有活动，自动创建一个
+        const ev = await api('/api/events', {
+          method: 'POST',
+          body: { name: '评分活动', contestants: ['项目1','项目2','项目3'], judges: [], dimensions: [{name:'产品技术',maxScore:30},{name:'市场营销',maxScore:20},{name:'商业模式',maxScore:20},{name:'资本财务',maxScore:20},{name:'体制机制',maxScore:10}] }
+        });
+        cacheEvent(ev);
+        setDefaultEventId(ev.id);
+        eid = ev.id;
+      } else {
+        eid = eid2;
+      }
+    } catch (err) {
+      content.innerHTML = '<div class="card" style="text-align:center;padding:40px;"><p style="color:var(--danger);">加载失败</p></div>';
+      return;
+    }
+  }
+
+  // 缓存并加载事件详情
+  const data = await api(`/api/events/${eid}/public`);
+  cacheEvent(data.event);
+  setDefaultEventId(eid);
+  viewEvent(eid);
+}
+
+function readLocalEvents() {
+  const c = localStorage.getItem('admin_event_ids');
+  return c ? JSON.parse(c) : {};
+}
+
+function cacheEvent(event) {
+  const cached = readLocalEvents();
+  cached[event.id] = event;
+  localStorage.setItem('admin_event_ids', JSON.stringify(cached));
+}
+
+// ---- 行内编辑项目/维度 ----
+async function saveInlineEdit(eventId) {
+  const cRaw = document.getElementById('inline-contestants').value.trim();
+  const dRaw = document.getElementById('inline-dimensions').value.trim();
+
+  if (!cRaw || !dRaw) { showToast('请填写完整', 'error'); return; }
+
+  const contestants = cRaw.split('\n').map(s => s.trim()).filter(Boolean);
+  const dimensions = dRaw.split('\n').map(s => s.trim()).filter(Boolean).map(line => {
+    const parts = line.split('-');
+    const maxScore = Number(parts.pop());
+    const dimName = parts.join('-') || line;
+    if (isNaN(maxScore) || maxScore <= 0) throw new Error(`维度「${line}」满分格式错误`);
+    return { name: dimName, maxScore };
+  });
+
+  try {
+    await api(`/api/events/${eventId}/edit`, {
+      method: 'POST',
+      body: { contestants, dimensions },
+    });
+    showToast('已保存！');
+    viewEvent(eventId);
+  } catch (err) {}
+}
+
+async function saveEventName(eventId, newName) {
+  const name = newName.trim();
+  if (!name) { showToast('名称不能为空', 'error'); viewEvent(eventId); return; }
+  try {
+    await api(`/api/events/${eventId}/edit`, {
+      method: 'POST',
+      body: { name },
+    });
+  } catch (err) {}
+}
+
+// ---- 查看活动详情 ----
+async function viewEvent(eventId) {
+  $('admin-subtitle').textContent = '活动详情';
+  const content = $('admin-content');
+  content.innerHTML = '<div class="spinner" style="margin-top:40px;"></div>';
+
+  try {
+    const [eventData, resultsData] = await Promise.all([
+      api(`/api/events/${eventId}/public`),
+      api(`/api/events/${eventId}/results`),
+    ]);
+
+    const ev = eventData.event;
+    currentEvent = ev;
+    cacheEvent(ev);
+
+    // 评委状态 + 权重设置
+    let statusHtml = '<div class="judge-status-list">';
+    resultsData.judgesStatus.forEach(j => {
+      statusHtml += `<div class="judge-status-item" style="flex-direction:column;align-items:flex-start;gap:4px;">
+        <div style="display:flex;align-items:center;gap:8px;width:100%;">
+          <span class="dot ${j.submitted ? 'done' : 'wait'}"></span>
+          <span style="font-weight:600;">${j.name}</span>
+          <span class="badge ${j.submitted ? 'badge-success' : 'badge-warning'}">${j.submitted ? '已提交' : '待提交'}</span>
+          ${j.ip ? '<span style="font-size:10px;color:var(--text-secondary);">IP:'+j.ip+'</span>' : ''}
+          ${j.submitted ? '<button class="btn btn-xs btn-danger" style="margin-left:auto;padding:2px 8px;font-size:11px;" onclick="deleteJudgeScore(\''+ev.id+'\',\''+j.id+'\',\''+j.name.replace(/'/g,"\\'")+'\')">🗑️ 删除评分</button>' : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+          <span style="color:var(--text-secondary);">权重:</span>
+          <select onchange="updateWeight('${ev.id}','${j.id}',this.value)" style="padding:2px 6px;border-radius:6px;border:1px solid var(--border);">
+            <option value="0" ${j.weight==0?'selected':''}>0 (弃权)</option>
+            <option value="0.5" ${j.weight==0.5?'selected':''}>0.5</option>
+            <option value="1" ${j.weight==1?'selected':''}>1 (默认)</option>
+            <option value="1.5" ${j.weight==1.5?'selected':''}>1.5</option>
+            <option value="2" ${j.weight==2?'selected':''}>2</option>
+            <option value="3" ${j.weight==3?'selected':''}>3</option>
+          </select>
+        </div>
+      </div>`;
+    });
+    statusHtml += '</div>';
+
+    // 统分表格（带维度满分标注 + 加权分）
+    let tableHtml = '<div class="table-wrap"><table class="result-table"><thead><tr><th>排名</th><th>项目</th>';
+    ev.dimensions.forEach(d => {
+      tableHtml += `<th>${d.name}<br><small>/${d.maxScore}</small></th>`;
+    });
+    tableHtml += '<th>原始总分</th><th>加权平均分</th></tr></thead><tbody>';
+
+    resultsData.results.forEach((r, i) => {
+      const rc = i < 3 ? `rank-${i+1}` : '';
+      tableHtml += `<tr><td class="${rc}">${r.rank}</td><td class="name-col">${r.name}</td>`;
+      ev.dimensions.forEach(d => {
+        const avg = r.dimensionAvgs[d.name];
+        tableHtml += `<td>${avg ? avg.avg : '-'}</td>`;
+      });
+      tableHtml += `<td style="font-weight:700;">${r.totalScore.toFixed(2)}</td><td style="font-weight:700;color:var(--primary);">${r.weightedAverageScore}</td></tr>`;
+    });
+    tableHtml += '</tbody></table></div>';
+
+    // ---- 评分明细表：每个项目 × 每个评委 × 每个维度 ----
+    let detailHtml = '<div class="table-wrap"><table class="detail-table"><thead><tr><th>项目</th><th>评委</th>';
+    ev.dimensions.forEach(d => {
+      detailHtml += `<th>${d.name}<br><small>/${d.maxScore}</small></th>`;
+    });
+    detailHtml += '<th>小计</th></tr></thead><tbody>';
+
+    resultsData.detailMatrix.forEach(c => {
+      let firstRow = true;
+      const submittedJudges = c.judges.filter(Boolean);
+      const unsubmittedJudges = c.judges.filter(j => j === null);
+
+      submittedJudges.forEach(jd => {
+        detailHtml += '<tr>';
+        if (firstRow) {
+          detailHtml += `<td class="c-name-cell" rowspan="${submittedJudges.length}">${c.contestantName}</td>`;
+          firstRow = false;
+        }
+        detailHtml += `<td>${jd.judgeUnit || jd.judgeName}</td>`;
+        ev.dimensions.forEach(d => {
+          detailHtml += `<td>${jd.dimensions[d.name]}</td>`;
+        });
+        detailHtml += `<td style="font-weight:700;">${jd.subtotal}</td></tr>`;
+      });
+
+      if (submittedJudges.length === 0) {
+        detailHtml += `<tr><td class="c-name-cell">${c.contestantName}</td><td colspan="${ev.dimensions.length + 2}" class="empty-cell">暂无评委提交</td></tr>`;
+      }
+    });
+    detailHtml += '</tbody></table></div>';
+
+    const judgeLink = `${window.location.origin}${window.location.pathname}`;
+
+    const projectNames = ev.contestants.map(c => c.name).join('\\n');
+    const dimLines = ev.dimensions.map(d => `${d.name}-${d.maxScore}`).join('\\n');
+
+    content.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span>🏆</span>
+            <input id="event-name-input" value="${ev.name.replace(/"/g,'&quot;')}" style="font-size:16px;font-weight:700;border:1px dashed var(--border);background:#fafafa;color:var(--text);padding:4px 10px;border-radius:6px;width:200px;" onblur="saveEventName('${ev.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur()" title="点击修改活动名称">
+            <span style="font-size:11px;color:var(--text-secondary);">✏️点击修改</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="badge badge-success">${resultsData.submittedCount} 人已打分</span>
+            <span class="badge" style="background:#e0e7ff;color:#3730a3;">📡 ${resultsData.uniqueIpCount || resultsData.submittedCount} 个IP</span>
+            <span class="badge" style="background:#fef3c7;color:#92400e;">⚖️ 排名按加权分</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:12px;">
+          <div style="flex:1;">
+            <label class="label" style="font-size:13px;">项目名称<span class="label-sub">（一行一个）</span></label>
+            <textarea class="textarea" id="inline-contestants" rows="5" style="font-size:13px;">${projectNames}</textarea>
+          </div>
+          <div style="flex:1;">
+            <label class="label" style="font-size:13px;">评分维度<span class="label-sub">（名称-满分）</span></label>
+            <textarea class="textarea" id="inline-dimensions" rows="5" style="font-size:13px;">${dimLines}</textarea>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="saveInlineEdit('${ev.id}')">💾 保存项目/维度</button>
+      </div>
+
+      <div class="card" style="text-align:center;">
+        <h4 style="font-size:15px;margin-bottom:10px;">📱 评委扫码入口</h4>
+        <img src="${API}/api/qrcode?url=${encodeURIComponent(judgeLink)}" style="width:180px;height:180px;" alt="微信扫码打分">
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:6px;">微信扫码进入打分</p>
+        <div style="margin-top:8px;">
+          <span class="badge badge-success" style="cursor:pointer;" onclick="copyLink('${judgeLink}')">📋 复制评委链接</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4 style="font-size:15px;margin-bottom:10px;">🏢 投票单位</h4>
+        ${statusHtml}
+      </div>
+
+      <div class="card" style="overflow-x:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h4 style="font-size:15px;">📊 统分结果</h4>
+          <span class="badge badge-success">⭐ 当前活动</span>
+        </div>
+        ${resultsData.submittedCount === 0
+          ? '<p style="text-align:center;color:var(--text-secondary);padding:20px;">暂无评分数据</p>'
+          : tableHtml}
+      </div>
+
+      <div class="card" style="overflow-x:auto;">
+        <h4 style="font-size:15px;margin-bottom:10px;">📋 评分明细（逐评委逐维度）</h4>
+        ${resultsData.submittedCount === 0
+          ? '<p style="text-align:center;color:var(--text-secondary);padding:20px;">暂无评分数据</p>'
+          : detailHtml}
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="exportCSV('${ev.id}')">📥 导出CSV</button>
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="viewEvent('${ev.id}')">🔄 刷新数据</button>
+      </div>
+    `;
+
+    // 启动自动刷新
+    startAutoRefresh(ev.id);
+
+  } catch (err) {
+    content.innerHTML = `<div class="card" style="text-align:center;padding:40px;">
+      <p style="color:var(--danger);">加载失败：${err.message}</p>
+      <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="loadAdminHome()">返回</button>
+    </div>`;
+  }
+}
+
+function copyLink(link) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(link).then(() => showToast('链接已复制！可发到微信群'));
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = link; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast('链接已复制！可发到微信群');
+  }
+}
+
+function exportCSV(eventId) {
+  window.open(`${API}/api/events/${eventId}/export`, '_blank');
+}
+
+async function deleteEvent(eventId) {
+  try {
+    await api(`/api/events/${eventId}`, { method: 'DELETE' });
+    const events = readLocalEvents();
+    delete events[eventId];
+    localStorage.setItem('admin_event_ids', JSON.stringify(events));
+    if (getDefaultEventId() === eventId) {
+      localStorage.removeItem('default_event_id');
+    }
+    showToast('已删除');
+    loadAdminHome();
+  } catch (err) {}
+}
+
+// 后台自动刷新（每5秒更新结果）
+let autoRefreshTimer = null;
+function startAutoRefresh(eventId) {
+  stopAutoRefresh();
+  autoRefreshTimer = setInterval(async () => {
+    try {
+      const resultsData = await api(`/api/events/${eventId}/results`);
+      // 如果提交数量变了，重新加载整个视图
+      const badge = qs('.badge-success');
+      if (badge) {
+        badge.textContent = `${resultsData.submittedCount} 人已打分`;
+      }
+      // 更新 IP 统计
+      const ipBadge = qs('.badge[style*="e0e7ff"]');
+      if (ipBadge) {
+        ipBadge.textContent = `📡 ${resultsData.uniqueIpCount || resultsData.submittedCount} 个IP`;
+      }
+    } catch {}
+  }, 5000);
+}
+
+function stopAutoRefresh() {
+  if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+}
+
+// 权重更新
+async function updateWeight(eventId, judgeId, weight) {
+  try {
+    // 收集当前所有评委权重
+    const weights = {};
+    const selects = qsa('select[onchange^="updateWeight"]');
+    selects.forEach(s => {
+      const match = s.getAttribute('onchange').match(/updateWeight\('([^']+)','([^']+)',/);
+      if (match) {
+        weights[match[2]] = Number(s.value);
+      }
+    });
+    // 确保当前改变的评委也更新
+    weights[judgeId] = Number(weight);
+
+    await api(`/api/events/${eventId}/weights`, {
+      method: 'POST',
+      body: { weights },
+    });
+    showToast('权重已更新，排名实时刷新中…');
+    setTimeout(() => viewEvent(eventId), 500);
+  } catch (err) {}
+}
+
+// 删除评委评分（允许重新打分）
+async function deleteJudgeScore(eventId, judgeId, judgeName) {
+  if (!confirm(`确定删除「${judgeName}」的评分记录吗？删除后该评委可重新打分。`)) return;
+  try {
+    await api(`/api/events/${eventId}/reset-judge`, {
+      method: 'POST',
+      body: { judgeId },
+    });
+    showToast(`已删除「${judgeName}」的评分`);
+    viewEvent(eventId);
+  } catch (err) {}
+}
+
+handleRoute();
+</script>
+</body>
+</html>
